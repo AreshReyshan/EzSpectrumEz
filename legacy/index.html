@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SPeCTRUM Companion</title>
+<style>
+  :root{color-scheme:dark;--ink:#e8eee9;--muted:#a0aea5;--paper:#121714;--panel:#1b2420;--line:#303d35;--green:#91cfad;--green-soft:#243c31;--amber:#f0c276;--amber-soft:#44351f;--red:#e48e83;--shadow:0 10px 32px rgba(0,0,0,.22)}
+  *{box-sizing:border-box} body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 "Segoe UI",Arial,sans-serif}
+  button,input{font:inherit} button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #82b6a2;outline-offset:2px}
+  .shell{max-width:1120px;margin:0 auto;padding:28px 30px 48px}.top{display:flex;justify-content:space-between;align-items:center;padding-bottom:22px;border-bottom:1px solid var(--line)}
+  .brand{display:flex;align-items:center;gap:11px;font-size:13px;font-weight:700;letter-spacing:.09em;text-transform:uppercase}.mark{width:28px;height:28px;border:1.5px solid var(--green);border-radius:8px;display:grid;place-items:center;color:var(--green);font-size:14px;font-weight:800}
+  .live{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}.dot{width:8px;height:8px;border-radius:50%;background:#b87828}
+  .intro{display:flex;justify-content:space-between;align-items:end;gap:24px;margin:34px 0 22px}.eyebrow{font-size:11px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;color:var(--green);margin:0 0 8px}h1{font-size:clamp(28px,4vw,42px);line-height:1.08;letter-spacing:-.04em;margin:0;font-weight:650}.sub{color:var(--muted);margin:10px 0 0;max-width:560px}.import{flex:0 0 auto;display:flex;align-items:center;gap:10px}.filelabel,.quiet{height:44px;border-radius:9px;padding:0 15px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:650;cursor:pointer}.filelabel{background:var(--green);color:#fff;border:1px solid var(--green)}.filelabel:hover{background:#1f634f}.quiet{color:var(--ink);border:1px solid var(--line);background:var(--panel);text-decoration:none}.quiet:hover{border-color:#aebbb3}input[type=file]{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0,0,0,0)}
+  .notice{display:flex;align-items:flex-start;gap:11px;padding:13px 15px;background:#edf2ed;border:1px solid #dce6dc;border-radius:10px;color:#47544e;font-size:13px;margin:0 0 20px}.notice strong{color:var(--ink)}.notice .symbol{color:var(--green);font-weight:800}
+  .layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,.9fr);gap:18px;align-items:start}.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}.agenda{min-height:400px;overflow:hidden}.panelhead{display:flex;justify-content:space-between;align-items:center;padding:17px 20px;border-bottom:1px solid var(--line)}.panelhead h2{font-size:15px;margin:0;font-weight:700}.count{font-size:12px;color:var(--muted)}.filters{display:flex;gap:6px;padding:12px 18px;border-bottom:1px solid var(--line);overflow-x:auto}.filter{background:transparent;border:0;color:var(--muted);padding:7px 11px;border-radius:7px;font-size:12px;cursor:pointer;white-space:nowrap}.filter.active{background:var(--green-soft);color:var(--green);font-weight:700}.empty{min-height:275px;display:grid;place-items:center;padding:34px;text-align:center}.empty-inner{max-width:330px}.empty-mark{font-family:Georgia,serif;font-size:34px;color:#8baa9a;line-height:1;margin-bottom:11px}.empty h3{font-size:16px;margin:0 0 5px}.empty p{font-size:13px;color:var(--muted);margin:0}.items{list-style:none;margin:0;padding:0}.item{display:grid;grid-template-columns:78px minmax(0,1fr) auto;gap:13px;align-items:start;padding:16px 20px;border-bottom:1px solid #edf0ec}.item:last-child{border-bottom:0}.date{font-size:12px;color:var(--muted);line-height:1.35}.date b{display:block;color:var(--ink);font-size:14px}.event-title{font-weight:650;font-size:14px;line-height:1.35;overflow-wrap:anywhere}.event-meta{font-size:12px;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}.tag{font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;border-radius:99px;padding:5px 8px;background:#f0f2ef;color:#68726c;white-space:nowrap}.tag.deadline{background:var(--amber-soft);color:var(--amber)}.tag.class{background:var(--green-soft);color:var(--green)}
+  .side{display:grid;gap:14px}.side .panel{padding:17px 18px}.side h2{font-size:14px;margin:0 0 14px}.statusrow{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:11px 0;border-top:1px solid #edf0ec}.statusrow:first-of-type{border-top:0;padding-top:0}.label{font-size:13px;font-weight:650}.detail{font-size:11px;color:var(--muted);margin-top:2px}.pill{font-size:10px;font-weight:700;padding:5px 8px;border-radius:999px;background:#f1f2ef;color:#626b66;white-space:nowrap}.pill.wait{background:var(--amber-soft);color:var(--amber)}.steps{margin:0;padding:0;list-style:none;counter-reset:step}.steps li{counter-increment:step;position:relative;padding:0 0 14px 32px;font-size:12px;color:#4e5954}.steps li:last-child{padding-bottom:0}.steps li:before{content:counter(step);position:absolute;left:0;top:-1px;width:21px;height:21px;display:grid;place-items:center;background:var(--green-soft);color:var(--green);border-radius:50%;font-size:10px;font-weight:750}.fine{font-size:11px;color:var(--muted);margin:13px 0 0}.sources{margin-top:18px;padding:15px 18px;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}.sources a{color:var(--green);text-decoration:underline;text-underline-offset:2px}.sources p{margin:4px 0}.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#24352e;color:#fff;padding:11px 16px;border-radius:9px;font-size:13px;box-shadow:var(--shadow);display:none;max-width:calc(100vw - 28px)}
+  @media(max-width:760px){.shell{padding:18px 15px 34px}.intro{display:block;margin-top:27px}.import{margin-top:18px}.layout{grid-template-columns:1fr}.agenda{min-height:350px}.item{grid-template-columns:65px minmax(0,1fr);gap:10px}.tag{grid-column:2;justify-self:start}.top{align-items:flex-start}.live{max-width:150px;text-align:right}.notice{font-size:12px}}
+  .filelabel{color:#10231a}.filelabel:hover{background:#76b892}
+  .notice{background:#202a24;border-color:#35443b;color:#c2ccc5}.notice strong{color:var(--ink)}
+  .empty-mark{color:#82b79a}.item{border-bottom-color:#2b352f}.tag{background:#2a332e;color:#c0cbc3}.tag.deadline{background:var(--amber-soft);color:var(--amber)}.tag.class{background:var(--green-soft);color:var(--green)}
+  .statusrow{border-top-color:#2b352f}.pill{background:#2a332e;color:#c0cbc3}.pill.wait{background:var(--amber-soft);color:var(--amber)}
+  .steps li{color:#b5c0b8}.steps li:before{background:var(--green-soft);color:var(--green)}
+  .toast{background:#d8e8de;color:#15241b}
+  @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="top">
+    <div class="brand"><span class="mark">S</span><span>SPeCTRUM companion</span></div>
+    <div class="live"><span class="dot" aria-hidden="true"></span><span id="connectionState">Local preview · no course data loaded</span></div>
+  </header>
+  <main>
+    <section class="intro">
+      <div><p class="eyebrow">Course monitor</p><h1>One clear course schedule.</h1><p class="sub">Import a real .ics schedule file, if SPeCTRUM can provide one, to sort classes and due dates in one list.</p></div>
+      <div class="import">
+        <label class="filelabel" for="calendarFile">Import calendar <span aria-hidden="true">＋</span></label>
+        <input id="calendarFile" type="file" accept=".ics,text/calendar" multiple>
+        <button class="quiet" id="exportBot" type="button">Export for bot</button>
+        <a class="quiet" href="https://spectrum.um.edu.my" target="_blank" rel="noreferrer">Open SPeCTRUM ↗</a>
+      </div>
+    </section>
+    <div class="notice"><span class="symbol" aria-hidden="true">i</span><div><strong>Private by default.</strong> Calendar files are read in this browser tab only. Nothing is uploaded or sent to Telegram.</div></div>
+    <div class="layout">
+      <section class="panel agenda" aria-labelledby="agendaTitle">
+        <div class="panelhead"><h2 id="agendaTitle">Upcoming</h2><span class="count" id="eventCount">0 items</span></div>
+        <nav class="filters" aria-label="Filter schedule"><button class="filter active" data-filter="all">Everything</button><button class="filter" data-filter="deadline">Deadlines</button><button class="filter" data-filter="class">Classes</button><button class="filter" data-filter="event">Other</button></nav>
+        <div id="empty" class="empty"><div class="empty-inner"><div class="empty-mark" aria-hidden="true">—</div><h3>No calendar loaded</h3><p>If SPeCTRUM offers a calendar download in .ics format, import it here. If not, we’ll use a permitted integration instead.</p></div></div>
+        <ul class="items" id="items" hidden></ul>
+      </section>
+      <aside class="side">
+        <section class="panel"><h2>Connection status</h2>
+          <div class="statusrow"><div><div class="label">SPeCTRUM calendar</div><div class="detail" id="calendarStatus">Waiting for an .ics file</div></div><span class="pill" id="calendarPill">Not loaded</span></div>
+          <div class="statusrow"><div><div class="label">Telegram reminders</div><div class="detail">Ready locally: run spectrum_telegram_bot.py after setting your token</div></div><span class="pill wait">Ready</span></div>
+          <div class="statusrow"><div><div class="label">Announcements</div><div class="detail">Course feed access has not been verified</div></div><span class="pill">Next phase</span></div>
+          <div class="statusrow"><div><div class="label">Slack / Discord</div><div class="detail">Manual connection required in Hermes connectors</div></div><span class="pill wait">Manual</span></div>
+        </section>
+        <section class="panel"><h2>Attendance stays yours</h2>
+          <ol class="steps"><li>Telegram reminds you when a class is due.</li><li>You confirm that you are actually attending.</li><li>The bot opens the course's official attendance activity. It will not mark you present without a supported student self-recording flow.</li></ol>
+          <p class="fine">Moodle lets students self-record only when the course instructor enables that option. Some activities may require a session password or QR code.</p>
+        </section>
+        <section class="panel"><h2>What this first slice does</h2><p class="fine" style="margin:0">It reads actual calendar events from an imported file and sorts them by date. Announcements, Telegram delivery, and attendance actions are not connected yet; they need an approved SPeCTRUM integration and secure bot hosting.</p></section>
+      </aside>
+    </div>
+  </main>
+  <footer class="sources"><p>Sources: <a href="https://aspd.um.edu.my/faq-spectrum" target="_blank" rel="noreferrer">UM SPeCTRUM FAQ</a> · <a href="https://docs.moodle.org/4x/sv/Attendance_activity" target="_blank" rel="noreferrer">Moodle Attendance activity guide</a></p><p>SPeCTRUM is UM's Moodle-based learning system. The FAQ discusses its attendance feature; Moodle's guide describes student self-recording when enabled by the instructor.</p></footer>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+(() => {
+  const input = document.getElementById('calendarFile');
+  const list = document.getElementById('items');
+  const empty = document.getElementById('empty');
+  const count = document.getElementById('eventCount');
+  const filters = [...document.querySelectorAll('.filter')];
+  const toast = document.getElementById('toast');
+  let events = [];
+  let activeFilter = 'all';
+  let toastTimer;
+  const BOT_ENDPOINT = "http://127.0.0.1:8765/events";
+
+  async function postToBot(payload) {
+    try {
+      const res = await fetch(BOT_ENDPOINT, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload)});
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      return data;
+    } catch (exc) {
+      throw exc;
+    }
+  }
+  function downloadJSON(filename, data) {
+    const blob = new Blob([JSON.stringify(data, null, 2)], {type:"application/json"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = filename; a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function unfold(text) { return text.replace(/\r?\n[ \t]/g, ''); }
+  function unescapeICS(text) { return text.replace(/\\n/gi, '\n').replace(/\\,/g, ',').replace(/\\;/g, ';').replace(/\\\\/g, '\\'); }
+  function propertyMap(block) {
+    const map = {};
+    for (const line of block.split(/\r?\n/)) {
+      const colon = line.indexOf(':');
+      if (colon < 0) continue;
+      const left = line.slice(0, colon).split(';');
+      const key = left.shift().toUpperCase();
+      const params = {};
+      for (const part of left) {
+        const i = part.indexOf('=');
+        if (i > -1) params[part.slice(0, i).toUpperCase()] = part.slice(i + 1).replace(/^"|"$/g, '');
+      }
+      (map[key] ||= []).push({value: line.slice(colon + 1), params});
+    }
+    return map;
+  }
+  function dateValue(property) {
+    if (!property) return null;
+    const value = property.value;
+    const match = value.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/);
+    if (!match) return null;
+    const [, y, mo, d, h='00', mi='00', s='00', z] = match;
+    const parts = [Number(y), Number(mo)-1, Number(d), Number(h), Number(mi), Number(s)];
+    return z ? new Date(Date.UTC(...parts)) : new Date(...parts);
+  }
+  function classify(title, description, categories) {
+    const text = `${title} ${description} ${categories}`.toLowerCase();
+    if (/\b(due|deadline|submission|submit|assignment|quiz|exam|test)\b/.test(text)) return 'deadline';
+    if (/\b(class|lecture|tutorial|lab|seminar|lesson)\b/.test(text)) return 'class';
+    return 'event';
+  }
+  function parseICS(source, filename) {
+    const normalized = unfold(source);
+    const blocks = normalized.split(/BEGIN:VEVENT/i).slice(1).map(x => x.split(/END:VEVENT/i)[0]);
+    return blocks.map(block => {
+      const p = propertyMap(block);
+      const title = unescapeICS(p.SUMMARY?.[0]?.value || 'Untitled event').trim();
+      const description = unescapeICS(p.DESCRIPTION?.[0]?.value || '').trim();
+      const start = dateValue(p.DTSTART?.[0]);
+      const end = dateValue(p.DTEND?.[0]);
+      const location = unescapeICS(p.LOCATION?.[0]?.value || '').trim();
+      const categories = unescapeICS(p.CATEGORIES?.[0]?.value || '').trim();
+      const type = classify(title, description, categories);
+      return {title, description, start, end, location, type, source: filename};
+    }).filter(e => e.start && !Number.isNaN(e.start.getTime()));
+  }
+  function fmtDate(date) {
+    return new Intl.DateTimeFormat(undefined, {weekday:'short', month:'short', day:'numeric'}).format(date);
+  }
+  function fmtTime(date) {
+    return new Intl.DateTimeFormat(undefined, {hour:'numeric', minute:'2-digit'}).format(date);
+  }
+  function safeText(tag, className, text) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    el.textContent = text;
+    return el;
+  }
+  function render() {
+    const now = new Date();
+    const visible = events.filter(e => (!e.end || e.end >= now || e.start >= now) && (activeFilter === 'all' || e.type === activeFilter)).sort((a,b) => a.start - b.start);
+    count.textContent = `${visible.length} ${visible.length === 1 ? 'item' : 'items'}`;
+    list.replaceChildren();
+    list.hidden = visible.length === 0;
+    empty.hidden = visible.length > 0;
+    if (!visible.length) {
+      empty.querySelector('h3').textContent = events.length ? 'Nothing in this filter' : 'No calendar loaded';
+      empty.querySelector('p').textContent = events.length ? 'Choose another filter to see your imported events.' : 'If SPeCTRUM offers a calendar download in .ics format, import it here. If not, we’ll use a permitted integration instead.';
+      return;
+    }
+    for (const e of visible) {
+      const row = document.createElement('li'); row.className = 'item';
+      const when = document.createElement('div'); when.className = 'date';
+      when.append(safeText('b','',fmtDate(e.start)), document.createTextNode(fmtTime(e.start)));
+      const details = document.createElement('div');
+      const titleEl = safeText('div','event-title',e.title);
+      details.append(titleEl);
+      const meta = [e.location, e.source].filter(Boolean).join(' · ');
+      if (meta) details.append(safeText('div','event-meta',meta));
+      if (e.type === 'class' && e.attendance_url) {
+        const metaEl = details.querySelector('.event-meta') || safeText('div','event-meta','');
+        if (metaEl.classList.contains('event-meta')) { metaEl.textContent = [meta, 'Attendance linked'].filter(Boolean).join(' · '); } else details.append(safeText('div','event-meta','Attendance linked'));
+      }
+      row.append(when, details, safeText('span',`tag ${e.type}`,e.type));
+      row.addEventListener('click', () => {
+        if (e.type !== 'class') return;
+        const url = prompt('Paste the attendance activity URL for this class, or leave empty to remove:', e.attendance_url || '');
+        if (url === null) return;
+        e.attendance_url = url.trim();
+        render();
+      });
+      list.append(row);
+    }
+  }
+  filters.forEach(button => button.addEventListener('click', () => {
+    activeFilter = button.dataset.filter;
+    filters.forEach(b => b.classList.toggle('active', b === button));
+    render();
+  }));
+  function say(message) {
+    toast.textContent = message; toast.style.display = 'block';
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.style.display = 'none', 3600);
+  }
+  input.addEventListener('change', async () => {
+    const files = [...input.files];
+    if (!files.length) return;
+    const parsed = [];
+    for (const file of files) {
+      if (file.size > 10 * 1024 * 1024) { say(`${file.name} is over the 10 MB limit.`); continue; }
+      try { parsed.push(...parseICS(await file.text(), file.name)); }
+      catch { say(`Could not read ${file.name}. Choose a valid .ics calendar file.`); }
+    }
+    events = parsed;
+    document.getElementById('connectionState').textContent = events.length ? 'Calendar loaded in this tab' : 'No events found in imported calendar';
+    document.getElementById('calendarStatus').textContent = events.length ? `${events.length} event${events.length === 1 ? '' : 's'} read locally` : 'File loaded, but no dated events were found';
+    const pill = document.getElementById('calendarPill'); pill.textContent = events.length ? 'Loaded locally' : 'No events'; pill.className = `pill${events.length ? '' : ' wait'}`;
+    render();
+    say(events.length ? `Loaded ${events.length} real calendar event${events.length === 1 ? '' : 's'}.` : 'No dated events found. Check that the file is a Moodle calendar export.');
+    input.value = '';
+    document.getElementById('exportBot').onclick = async () => {
+      const payload = events.map((ev, idx) => ({
+        title: ev.title,
+        description: ev.description || '',
+        start_iso: ev.start ? ev.start.toISOString() : '',
+        end_iso: ev.end ? ev.end.toISOString() : '',
+        location: ev.location || '',
+        type: ev.type,
+        source: ev.source || '',
+        telegram_chat_id: '',
+        attendance_url: ev.attendance_url || ''
+      }));
+      if (!payload.length) { say('Load events first, then export.'); return; }
+      try {
+        const result = await postToBot(payload);
+        say(`Sent ${result.saved} events to the local bot.`);
+      } catch (exc) {
+        say('Local bot not reachable; downloading JSON instead.');
+        downloadJSON('events.json', payload);
+      }
+    };
+  });
+})();
+</script>
+</body>
+</html>

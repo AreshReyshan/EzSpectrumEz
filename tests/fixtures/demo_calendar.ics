@@ -1,0 +1,72 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//EzSpectrumEz//Demo calendar for UI checks//EN
+BEGIN:VEVENT
+UID:demo-assign-1@ezspectrum.test
+SUMMARY:Assignment: Lab 3 report
+DESCRIPTION:Submit the PDF through Spectrum. Late submissions lose 10% per day.
+DTSTART:20261211T010000Z
+DTEND:20261214T155500Z
+LOCATION:WIX1002 Data Structures
+CATEGORIES:Assignment
+END:VEVENT
+BEGIN:VEVENT
+UID:demo-quiz-1@ezspectrum.test
+SUMMARY:Quiz 2 (10%)
+DESCRIPTION:Covers trees and hashing.
+DTSTART:20261215T020000Z
+DTEND:20261215T030000Z
+LOCATION:WIX1002 Data Structures
+CATEGORIES:Quiz
+END:VEVENT
+BEGIN:VEVENT
+UID:demo-test-1@ezspectrum.test
+SUMMARY:Class Test 2
+DTSTART:20261217T010000Z
+DTEND:20261217T030000Z
+LOCATION:WIA1002 Algorithm Design
+CATEGORIES:Test
+END:VEVENT
+BEGIN:VEVENT
+UID:demo-assign-2@ezspectrum.test
+SUMMARY:Assignment: Group project proposal
+DESCRIPTION:One page proposal, one per group.
+DTSTART:20261210T000000Z
+DTEND:20261219T155500Z
+LOCATION:WIB1001 Software Engineering
+CATEGORIES:Assignment
+END:VEVENT
+BEGIN:VEVENT
+UID:demo-exam-1@ezspectrum.test
+SUMMARY:Final Examination
+DESCRIPTION:Venue to be announced by the faculty.
+DTSTART:20261222T010000Z
+DTEND:20261222T040000Z
+LOCATION:WIX1002 Data Structures
+CATEGORIES:Examination
+END:VEVENT
+BEGIN:VEVENT
+UID:demo-assign-3@ezspectrum.test
+SUMMARY:Assignment: Ethics reflection essay
+DTSTART:20261209T000000Z
+DTEND:20261209T155500Z
+LOCATION:WIX2001 Professional Ethics
+CATEGORIES:Assignment
+END:VEVENT
+BEGIN:VEVENT
+UID:demo-quiz-2@ezspectrum.test
+SUMMARY:Quiz 3
+DTSTART:20261218T020000Z
+DTEND:20261218T030000Z
+LOCATION:WIA1002 Algorithm Design
+CATEGORIES:Quiz
+END:VEVENT
+BEGIN:VEVENT
+UID:demo-assign-4@ezspectrum.test
+SUMMARY:Assignment: Usability test report
+DTSTART:20261213T000000Z
+DTEND:20261220T155500Z
+LOCATION:WIB1001 Software Engineering
+CATEGORIES:Assignment
+END:VEVENT
+END:VCALENDAR

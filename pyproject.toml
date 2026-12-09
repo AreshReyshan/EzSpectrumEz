@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ezspectrumez"
+version = "2.0.0"
+description = "Academic automation assistant for Universiti Malaya students: attendance monitoring, deadlines, calendar and Telegram notifications."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Aresh Reyshan" }]
+keywords = ["moodle", "spectrum", "universiti-malaya", "telegram", "academic"]
+dependencies = [
+    "Flask>=3.0",
+    "requests>=2.31",
+    "beautifulsoup4>=4.12",
+    "tzdata>=2024.1; platform_system == 'Windows'",
+]
+
+[project.optional-dependencies]
+crypto = ["cryptography>=42.0"]
+dev = ["pytest>=8.0", "cryptography>=42.0"]
+
+[project.scripts]
+ezspectrumez = "ezspectrum.cli:main"
+
+[tool.setuptools]
+packages = ["ezspectrum", "ezspectrum.spectrum"]
+
+[tool.setuptools.package-data]
+ezspectrum = ["web/*.html", "web/*.css", "web/*.js"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]

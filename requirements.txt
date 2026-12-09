@@ -1,0 +1,14 @@
+# Core runtime (installed by `pip install -r requirements.txt`)
+Flask>=3.0
+requests>=2.31
+beautifulsoup4>=4.12
+
+# Windows needs the IANA database for zoneinfo (Asia/Kuala_Lumpur)
+tzdata>=2024.1; platform_system == "Windows"
+
+# Stronger at-rest encryption for Spectrum/Google credentials.
+# Without it the app still runs, using base64 obfuscation, and says so in Settings.
+cryptography>=42.0
+
+# Development / tests
+pytest>=8.0
