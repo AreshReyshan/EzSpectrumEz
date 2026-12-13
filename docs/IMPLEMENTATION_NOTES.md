@@ -35,10 +35,10 @@ purpose — the code is the specification.
 
 ## Known gaps (honest list)
 
-1. **No live Spectrum run.** No UM account was available while building this, so the
-   REST paths were validated against documented Moodle payloads (see
-   `tests/test_scraper.py`) and the Attendance parser against a synthetic page. Expect
-   small field differences on the real site; `scrape_runs` will name them.
+1. **Attendance is unverified live.** The REST collectors were verified against the real
+   site with a student token; the Attendance plugin page parser is validated against a
+   synthetic page only, because it needs a browser session cookie and an open session.
+   `scrape_runs` names any collector that fails.
 2. **Attendance cookie mode is best-effort HTML.** Session rows that cannot be parsed
    are stored as `status: unknown` rather than guessed.
 3. **Google Calendar** code path has no integration test; it needs a real OAuth client.

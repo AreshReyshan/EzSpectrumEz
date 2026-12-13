@@ -71,7 +71,19 @@ def fake_rest(function, **params):
                     "modulename": "quiz",
                     "instance": 999,
                     "eventtype": "due",
-                }
+                },
+                {
+                    # Mirrors the quiz collected through mod_quiz; must not duplicate it.
+                    "id": 556,
+                    "name": "Quiz 2 is due",
+                    "description": "",
+                    "timesort": EPOCH,
+                    "courseid": 101,
+                    "course": {"id": 101, "fullname": "Data Structures"},
+                    "modulename": "quiz",
+                    "instance": 777,
+                    "eventtype": "due",
+                },
             ]
         }
     if function == "mod_forum_get_forums_by_courses":
@@ -143,6 +155,7 @@ def test_full_scrape_populates_every_store(db_path):
         assert events["Quiz 2"]["type"] == "quiz"
         assert "Final Examination" in events
         assert events["Final Examination"]["type"] == "exam"
+        assert "Quiz 2 is due" not in events, "calendar mirror of a collected quiz must be skipped"
         assert conn.execute("SELECT COUNT(*) AS n FROM courses").fetchone()["n"] == 1
         ann = conn.execute("SELECT * FROM announcements").fetchone()
         assert ann["title"] == "Week 5 lecture moved online"
@@ -214,3 +227,15 @@ def test_attendance_ingestion_creates_calendar_items(db_path):
 def test_human_datetime_parsing():
     assert parse_human_datetime("Wednesday, 10 December 2026, 2:00 PM") == "2026-12-10T06:00:00+00:00"
     assert parse_human_datetime("2:00 PM") is None
+
+
+def test_stale_filter_drops_last_year_but_keeps_recent_and_undated():
+    from ezspectrum.spectrum.scraper import _stale
+    from ezspectrum.timeutil import to_iso, utcnow
+    from datetime import timedelta
+
+    assert _stale(to_iso(utcnow() - timedelta(days=400))) is True
+    assert _stale(to_iso(utcnow() - timedelta(days=3))) is False
+    assert _stale(None) is False
+    assert _stale(None, to_iso(utcnow() - timedelta(days=400))) is True
+    assert _stale(to_iso(utcnow() + timedelta(days=30))) is False

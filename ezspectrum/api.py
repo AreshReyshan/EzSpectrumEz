@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import secrets as pysecrets
+import threading
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -108,6 +109,10 @@ def create_app(
 
     if start_background and not app.testing:
         sched.start()
+        if client.mode != "none":
+            # One cheap verification at boot so the sidebar can say "connected"
+            # rather than "configured, not verified".
+            threading.Thread(target=client.check, name="spectrum-probe", daemon=True).start()
         if cfg.scheduler_enabled and telegram.configured and not cfg.telegram_send_only:
             poller = TelegramPoller(router, telegram, db_path=cfg.db_path)
             poller.start()

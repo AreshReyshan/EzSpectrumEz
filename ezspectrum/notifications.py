@@ -48,6 +48,7 @@ CATEGORY_LABELS = {
 DEADLINE_TYPES = ("assignment", "quiz", "test", "exam", "personal")
 MAX_ATTEMPTS = 5
 CATCHUP_DAYS = 3
+NOTIFICATION_POLICY = "5"
 NEW_EVENT_GRACE_MINUTES = 10
 
 
@@ -127,6 +128,17 @@ def plan(conn: sqlite3.Connection, now: datetime | None = None) -> dict[str, int
     offsets = prefs.get("reminder_offsets") or []
     digest_mode = prefs.get("delivery_mode") == "digest"
 
+    # One-time policy migration: earlier builds queued every reminder whose
+    # scheduled time had already passed, which floods a freshly linked chat.
+    if db.get_meta(conn, "notification_policy") != NOTIFICATION_POLICY:
+        # Unsent queue entries are safe to drop: they were never delivered and
+        # their dedupe keys would otherwise block the corrected schedule.
+        conn.execute(
+            "DELETE FROM notifications WHERE sent_at IS NULL AND attempts=0 "
+            "AND category IN ('due','new_event','announcement','material')"
+        )
+        db.set_meta(conn, "notification_policy", NOTIFICATION_POLICY)
+
     # 1. Deadline reminders ------------------------------------------------
     rows = conn.execute(
         """SELECT * FROM events
@@ -141,25 +153,34 @@ def plan(conn: sqlite3.Connection, now: datetime | None = None) -> dict[str, int
             continue
         if not settings_store.category_enabled(conn, event["type"], event.get("course_id")):
             continue
-        event_offsets = [max(offsets)] if (digest_mode and offsets) else offsets
-        for offset in event_offsets:
+        if digest_mode:
+            horizon = timedelta(minutes=max(offsets or [1440]))
+            if due - ref <= horizon:
+                key = f"digest:{event['uid']}:{local(due, tz_name).date().isoformat()}"
+                remaining = max(1, int((due - ref).total_seconds() // 60))
+                body = build_deadline_message(event, remaining, tz_name)
+                created["due"] += _insert(conn, key, "due", event, body, ref, prefs=prefs, digest=True)
+            continue
+        future = 0
+        for offset in offsets:
             scheduled = due - timedelta(minutes=offset)
-            if scheduled > due:
-                continue
-            if scheduled < ref - timedelta(days=CATCHUP_DAYS):
+            if scheduled <= ref:
+                # The window for this reminder already passed (app was offline,
+                # or the activity was published late). Do not replay it; the
+                # catch-up below decides whether a single "due soon" is useful.
                 continue
             key = f"due:{event['uid']}:{_offset_key(offset)}:r{event['revision']}"
             body = build_deadline_message(event, offset, tz_name)
             created["due"] += _insert(
-                conn,
-                key,
-                "due",
-                event,
-                body,
-                scheduled if scheduled > ref else ref,
-                prefs=prefs,
-                digest=digest_mode,
+                conn, key, "due", event, body, scheduled, prefs=prefs, digest=digest_mode
             )
+            future += 1
+
+        if future == 0 and due - ref <= timedelta(days=1):
+            remaining = max(1, int((due - ref).total_seconds() // 60))
+            key = f"soon:{event['uid']}:r{event['revision']}"
+            body = build_deadline_message(event, remaining, tz_name)
+            created["due"] += _insert(conn, key, "due", event, body, ref, prefs=prefs, digest=digest_mode)
 
     # 2. Schedule changes --------------------------------------------------
     if settings_store.get(conn, "notify.changes"):
@@ -205,10 +226,17 @@ def plan(conn: sqlite3.Connection, now: datetime | None = None) -> dict[str, int
     # 4. Announcements -----------------------------------------------------
     if settings_store.get(conn, "notify.announcement"):
         for row in conn.execute(
-            "SELECT * FROM announcements WHERE first_seen_at >= ? ORDER BY id DESC LIMIT 30",
+            """SELECT a.*, c.first_seen_at AS course_first_seen
+               FROM announcements a LEFT JOIN courses c ON c.id = a.course_id
+               WHERE a.first_seen_at >= ? ORDER BY a.id DESC LIMIT 30""",
             ((ref - timedelta(days=CATCHUP_DAYS)).isoformat(timespec="seconds"),),
         ).fetchall():
             item = dict(row)
+            if not _is_new_item(item.get("first_seen_at"), item.get("course_first_seen")):
+                continue
+            published = parse_iso(item.get("published_at"))
+            if published and (ref - published) > timedelta(days=14):
+                continue
             key = f"announce:{item['uid']}"
             body = (
                 f"📣 Announcement — {item.get('course_name') or 'Course'}\n"
@@ -220,19 +248,40 @@ def plan(conn: sqlite3.Connection, now: datetime | None = None) -> dict[str, int
             )
 
     # 5. Learning materials ------------------------------------------------
+    # One summary per course per day: a bulk upload or a first crawl can expose
+    # dozens of files at once, and one message per file is unusable.
     if settings_store.get(conn, "notify.material"):
+        grouped: dict[str, list[dict[str, Any]]] = {}
         for row in conn.execute(
-            "SELECT * FROM materials WHERE first_seen_at >= ? ORDER BY id DESC LIMIT 30",
+            """SELECT m.*, c.first_seen_at AS course_first_seen
+               FROM materials m LEFT JOIN courses c ON c.id = m.course_id
+               WHERE m.first_seen_at >= ? ORDER BY m.id DESC LIMIT 300""",
             ((ref - timedelta(days=1)).isoformat(timespec="seconds"),),
         ).fetchall():
             item = dict(row)
-            key = f"material:{item['uid']}"
+            if not _is_new_item(item.get("first_seen_at"), item.get("course_first_seen")):
+                continue
+            grouped.setdefault(item.get("course_id") or "", []).append(item)
+        day = (local(ref, tz_name) or ref).date().isoformat()
+        for course_id, items in grouped.items():
+            key = f"material:{course_id or 'none'}:{day}"
+            names = [item.get("name") or "file" for item in items[:5]]
+            extra = f"\n…and {len(items) - 5} more" if len(items) > 5 else ""
             body = (
-                f"📄 New material — {item.get('course_name') or 'Course'}\n"
-                f"*{item['name']}*\n{item.get('section') or ''}"
+                f"📄 {len(items)} new material{'s' if len(items) > 1 else ''} — "
+                f"{items[0].get('course_name') or 'Course'}\n"
+                + "\n".join(f"• {name}" for name in names)
+                + extra
             )
             created["material"] += _insert(
-                conn, key, "material", {"uid": item["uid"], "course_id": item.get("course_id")}, body, ref
+                conn,
+                key,
+                "material",
+                {"uid": key, "course_id": course_id, "title": items[0].get("course_name") or "Course"},
+                body,
+                ref,
+                prefs=prefs,
+                digest=digest_mode,
             )
 
     # 6. Attendance sessions (OFF unless the student enables it) ----------
@@ -264,6 +313,21 @@ def plan(conn: sqlite3.Connection, now: datetime | None = None) -> dict[str, int
             )
 
     return created
+
+
+def _is_new_item(first_seen_at: Any, course_first_seen_at: Any) -> bool:
+    """True when an item appeared after its course was already known.
+
+    The first sync of a course must not blast every historical announcement or
+    file into Telegram; only later additions are worth an interruption.
+    """
+    seen = parse_iso(first_seen_at)
+    if seen is None:
+        return False
+    course_seen = parse_iso(course_first_seen_at)
+    if course_seen and (seen - course_seen).total_seconds() < NEW_EVENT_GRACE_MINUTES * 60:
+        return False
+    return True
 
 
 def _is_new_activity(event: dict[str, Any]) -> bool:

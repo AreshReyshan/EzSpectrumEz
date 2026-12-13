@@ -59,6 +59,16 @@ scheduler calls it.
 If a course uses QR codes or manual roll call, Spectrum exposes no self-record form and
 the app says so rather than faking success.
 
+## Two live-site quirks worth remembering
+
+- **Arrays are PHP-style.** Moodle's REST endpoint wants `courseids[0]=101&courseids[1]=102`.
+  A comma-joined value is accepted syntactically but returns
+  `invalidparameter Invalid parameter value detected` from `mod_assign_get_assignments`,
+  `mod_quiz_get_quizzes_by_courses` and `mod_forum_get_forums_by_courses`.
+- **`core_calendar_get_action_events_by_timesort` caps `limitnum` at 50.** Larger values
+  fail with `Limit must be between 1 and 50`. The collector pages through results with
+  `timesortfrom` instead.
+
 ## Etiquette and failure handling
 
 - Requests are spaced by `SPECTRUM_REQUEST_INTERVAL` (default 1.2 s).

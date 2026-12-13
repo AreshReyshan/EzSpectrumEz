@@ -26,6 +26,8 @@ from urllib.parse import urljoin
 import requests
 from bs4 import BeautifulSoup
 
+from ..timeutil import now_iso
+
 logger = logging.getLogger(__name__)
 
 USER_AGENT = "EzSpectrumEz/2.0 (student academic assistant)"
@@ -88,6 +90,17 @@ class SpectrumClient:
 
     # ---------------- auth ----------------
 
+    def mark_ok(self, detail: str = "Credential verified") -> None:
+        """Record a verified credential without another network round trip."""
+        self._state = AuthState(
+            mode=self.mode,
+            ok=True,
+            detail=detail,
+            checked_at=now_iso(),
+            site_name=self._state.site_name,
+            user_name=self._state.user_name,
+        )
+
     @property
     def mode(self) -> str:
         if self.token:
@@ -132,7 +145,7 @@ class SpectrumClient:
     def url(self, path: str) -> str:
         if path.startswith("http://") or path.startswith("https://"):
             return path
-        return self.base_url + ("" if path.startswith("/") else "/") + path.lstrip("/")
+        return f"{self.base_url}/{path.lstrip('/')}"
 
     def request(
         self,
@@ -186,15 +199,21 @@ class SpectrumClient:
     # ---------------- REST API ----------------
 
     def rest(self, function: str, **params: Any) -> Any:
-        """Call a Moodle web-service function and return its decoded payload."""
+        """Call a Moodle web-service function and return its decoded payload.
+
+        Moodle's REST endpoint expects PHP-style indexed arrays
+        (``courseids[0]=1&courseids[1]=2``), not comma-separated values.
+        """
         if self.mode != "token":
             raise NotConfigured("Web-service token required for the Spectrum REST API")
-        payload = {"wstoken": self.token, "wsfunction": function, "moodlewsrestformat": "json"}
+        payload: dict[str, Any] = {"wstoken": self.token, "wsfunction": function, "moodlewsrestformat": "json"}
         for key, value in params.items():
             if value is None:
                 continue
             if isinstance(value, (list, tuple)):
-                payload[key] = ",".join(str(v) for v in value)
+                for index, item in enumerate(value):
+                    if item is not None:
+                        payload[f"{key}[{index}]"] = item
             elif isinstance(value, bool):
                 payload[key] = 1 if value else 0
             else:
@@ -221,8 +240,6 @@ class SpectrumClient:
 
     def check(self) -> AuthState:
         """Verify the credential and describe what it can actually read."""
-        from .timeutil import now_iso
-
         if self.mode == "none":
             self._state = AuthState(mode="none", ok=False, detail="No Spectrum credential configured", checked_at=now_iso())
             return self._state

@@ -91,6 +91,7 @@ def test_quiet_hours_push_notification_to_the_morning(conn):
 
 
 def test_dispatch_sends_and_logs(conn):
+    settings_store.update(conn, {"quiet_hours_enabled": False})
     add_deadline(conn, days=1, hour=9)
     engine.plan(conn)
     add_chat(conn)
@@ -104,6 +105,7 @@ def test_dispatch_sends_and_logs(conn):
 
 
 def test_dispatch_without_chat_keeps_queue(conn):
+    settings_store.update(conn, {"quiet_hours_enabled": False})
     add_deadline(conn, days=1)
     engine.plan(conn)
     conn.execute("UPDATE notifications SET scheduled_for=?", (to_iso(utcnow() - timedelta(minutes=1)),))
@@ -113,6 +115,7 @@ def test_dispatch_without_chat_keeps_queue(conn):
 
 
 def test_failed_delivery_retries_then_gives_up(conn):
+    settings_store.update(conn, {"quiet_hours_enabled": False})
     add_deadline(conn, days=1)
     engine.plan(conn)
     add_chat(conn)
@@ -198,3 +201,74 @@ def test_change_notification_created_once(conn):
     )
     assert engine.plan(conn)["change"] == 1
     assert engine.plan(conn)["change"] == 0
+
+
+def test_near_deadline_gets_only_the_still_future_reminder(conn):
+    """A deadline 2 days out must not replay the 7d/3d reminders it missed."""
+    add_deadline(conn, days=2)
+    created = engine.plan(conn)
+    rows = conn.execute("SELECT * FROM notifications WHERE category='due'").fetchall()
+    assert len(rows) == 1
+    assert created["due"] == 1
+    scheduled = parse_iso(rows[0]["scheduled_for"])
+    assert scheduled > utcnow()
+    assert rows[0]["dedupe_key"].startswith("due:")
+
+
+def test_imminent_deadline_gets_one_soon_alert(conn):
+    due = utcnow() + timedelta(hours=2)
+    conn.execute(
+        """INSERT INTO events(uid, source, ext_id, course_id, course_name, type, title, description,
+               url, starts_at, due_at, ends_at, all_day, status, revision, content_hash, raw,
+               first_seen_at, last_seen_at, last_change_at)
+           VALUES('imminent-1', 'spectrum', 'x', 'c1', 'Data Structures', 'assignment', 'Submit journal', '',
+                  '', NULL, ?, NULL, 0, 'open', 1, 'h', '{}', ?, ?, ?)""",
+        (to_iso(due), now_iso(), now_iso(), now_iso()),
+    )
+    assert engine.plan(conn)["due"] == 1
+    row = conn.execute("SELECT * FROM notifications WHERE category='due'").fetchone()
+    assert row["dedupe_key"].startswith("soon:")
+
+
+def test_first_import_does_not_notify_history(conn):
+    """The first scrape of a course must not alert on every old announcement."""
+    from ezspectrum.timeutil import to_iso, utcnow
+
+    course_seen = utcnow() - timedelta(days=30)
+    conn.execute(
+        "INSERT INTO courses(id, fullname, shortname, first_seen_at, last_seen_at) VALUES('c1','Data','DS',?,?)",
+        (to_iso(course_seen), to_iso(course_seen)),
+    )
+    conn.execute(
+        """INSERT INTO announcements(uid, course_id, course_name, title, body, url, author, published_at, first_seen_at)
+           VALUES('a1','c1','Data','Archived notice','body','','',?,?)""",
+        (to_iso(utcnow()), to_iso(course_seen)),
+    )
+    assert engine.plan(conn)["announcement"] == 0
+
+    conn.execute(
+        """INSERT INTO announcements(uid, course_id, course_name, title, body, url, author, published_at, first_seen_at)
+           VALUES('a2','c1','Data','New notice','body','','',?,?)""",
+        (to_iso(utcnow() - timedelta(hours=1)), to_iso(utcnow())),
+    )
+    assert engine.plan(conn)["announcement"] == 1
+
+
+def test_materials_are_summarised_per_course(conn):
+    from ezspectrum.timeutil import to_iso, utcnow
+
+    course_seen = utcnow() - timedelta(days=10)
+    conn.execute(
+        "INSERT INTO courses(id, fullname, shortname, first_seen_at, last_seen_at) VALUES('c1','Data','DS',?,?)",
+        (to_iso(course_seen), to_iso(course_seen)),
+    )
+    for index in range(4):
+        conn.execute(
+            """INSERT INTO materials(uid, course_id, course_name, name, url, section, first_seen_at)
+               VALUES(?, 'c1', 'Data', ?, ?, 'Week 6', ?)""",
+            (f"m{index}", f"slide{index}.pdf", f"https://x/{index}", to_iso(utcnow())),
+        )
+    assert engine.plan(conn)["material"] == 1
+    row = conn.execute("SELECT * FROM notifications WHERE category='material'").fetchone()
+    assert "4 new materials" in row["body"]
+    assert "slide0.pdf" in row["body"]

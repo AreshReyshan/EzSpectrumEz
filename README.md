@@ -21,7 +21,8 @@ Local-first: the server binds to `127.0.0.1`, the database is SQLite on your mac
 | Persistent notification queue with restart recovery and retries | Implemented and tested |
 | ICS import/export | Implemented and tested |
 | Optional Google Calendar sync | Implemented, off unless you configure OAuth |
-| Live verification against `spectrum.um.edu.my` | **Not performed** — needs your student account (see [Limitations](#limitations)) |
+| Live run against `spectrum.um.edu.my` | Verified with a real student token: 7 courses, 71 events, 46 announcements, 472 materials, zero collector errors |
+| Live attendance submission | **Not exercised** — needs a browser session cookie and an open session the student is attending |
 
 ## Quick start
 
@@ -75,7 +76,7 @@ EzSpectrumEz reuses the bot this project already used. Set `TELEGRAM_BOT_TOKEN` 
 
 ## Notifications
 
-Default policy: 7 days, 3 days and 24 hours before a deadline; immediate alert on a changed date, a newly published activity, a new announcement or a new material. All categories are individually switchable, per course as well, with quiet hours (23:00–07:00 by default) and an optional daily digest.
+Default policy: 7 days, 3 days and 24 hours before a deadline; immediate alert on a changed date, a newly published activity or a new announcement. New materials are summarised once per course per day. Missed reminder windows are never replayed — if the app was offline for the 7-day window you get at most one "due soon" alert, not a backlog. All categories are individually switchable, per course as well, with quiet hours (23:00–07:00 by default) and an optional daily digest.
 
 Delivery is a persistent queue in SQLite: each notification has a stable de-duplication key, failed attempts back off, and pending rows survive restarts (`resume()` runs at startup). Times are stored in UTC and rendered in `Asia/Kuala_Lumpur`.
 
@@ -101,7 +102,7 @@ ezspectrum/
     attendance.py  session inspection and confirmed submission
   web/             dashboard (vanilla JS, no build step)
 tools/seed_demo.py explicitly-invoked demo data for UI review
-tests/             60 tests; see below
+tests/             78 tests; see below
 ```
 
 Data flow: `scraper → events (dedupe/change) → notifications.plan → queue → telegram`, with `services` reading the same tables for the dashboard. Spectrum failures never block the dashboard, and a partial scrape never cancels events from a collector that failed.
@@ -120,7 +121,7 @@ Data flow: `scraper → events (dedupe/change) → notifications.plan → queue 
 python -m pytest
 ```
 
-60 tests cover duplicate detection, change tracking, notification planning/idempotency/quiet hours/digest/retries, attendance confirmation gates, ICS round-trip, scraper ingestion from Moodle-shaped fixtures, API validation, and the Telegram command router.
+78 tests cover duplicate detection, change tracking, notification planning/idempotency/quiet hours/digest/retries/backlog suppression, attendance confirmation gates, ICS round-trip, scraper ingestion and calendar-mirror de-duplication, credential checks and URL joining, read models, API validation, and the Telegram command router.
 
 ```bash
 python tools/seed_demo.py --yes-i-know   # optional: demo data for UI review
@@ -128,7 +129,7 @@ python tools/seed_demo.py --yes-i-know   # optional: demo data for UI review
 
 ## Limitations
 
-- **No live Spectrum verification.** This repository was built and tested without a UM account, so the REST calls and the Attendance HTML parser are validated against documented Moodle payloads and synthetic pages, not the real site. Point it at your account in Settings; the connection panel and `scrape_runs` table report exactly what each call returned.
+- **Attendance needs a session cookie.** The Attendance plugin exposes no web service, so cookie mode is required for session detection and submission. The REST collectors are verified against the live site; the attendance HTML parser is verified against synthetic pages only.
 - Attendance pages vary by plugin version and course settings. Unrecognised layouts degrade to `status: unknown` rather than invented data.
 - Google Calendar sync is implemented (OAuth code exchange, create/patch/delete with a mapping table) but has not been exercised against a live Google project.
 - Notifications are sent to every linked chat; multi-user hosting is out of scope. Run it on your own machine.

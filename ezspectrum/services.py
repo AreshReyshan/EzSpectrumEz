@@ -37,7 +37,9 @@ def list_events(
         clauses.append("COALESCE(due_at, starts_at) >= ?")
         params.append(to_iso(start))
     if end:
-        clauses.append("COALESCE(starts_at, due_at) <= ?")
+        # Same expression as the lower bound, otherwise an activity that opened
+        # today but is due next month lands in "today".
+        clauses.append("COALESCE(due_at, starts_at) <= ?")
         params.append(to_iso(end))
     if types:
         type_list = list(types)
@@ -77,7 +79,7 @@ def upcoming(
         rows = [
             row
             for row in list_events(conn, end=end, course_id=course_id, include_completed=False, limit=limit * 3)
-            if (parse_iso(row.get("due_at")) or ref) >= ref
+            if (parse_iso(row.get("due_at")) or parse_iso(row.get("starts_at")) or ref) >= ref
         ][:limit]
     return rows
 

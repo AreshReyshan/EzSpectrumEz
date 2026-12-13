@@ -160,6 +160,8 @@ class Scheduler:
                 self.status.last_sync_at = started
                 self.status.last_result = result.as_dict()
                 self.status.last_error = "; ".join(result.errors) if result.errors else None
+                if result.ok and self.client.mode != "none":
+                    self.client.mark_ok("Web-service token accepted")
                 with db.session(self.db_path) as conn:
                     notification_engine.plan(conn)
                 return result.as_dict()

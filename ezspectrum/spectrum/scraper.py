@@ -20,7 +20,7 @@ import logging
 import re
 import sqlite3
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Iterable
 from urllib.parse import parse_qs, urljoin, urlparse
 
@@ -126,6 +126,29 @@ def _epoch(value: Any) -> str | None:
 
 def _uid(*parts: Any) -> str:
     return hashlib.sha256("|".join(str(p) for p in parts).encode("utf-8")).hexdigest()[:32]
+
+
+STALE_DAYS = 60
+
+
+def _stale(*values: Any) -> bool:
+    """True when every supplied date is older than STALE_DAYS.
+
+    Spectrum returns every assignment ever created, including years-old ones;
+    keeping them would bury the current semester in the overdue list.
+    """
+    cutoff = utcnow() - timedelta(days=STALE_DAYS)
+    dates = [parse_iso(value) for value in values if value]
+    dates = [d for d in dates if d is not None]
+    if not dates:
+        return False
+    return all(d < cutoff for d in dates)
+
+
+def _title_key(text: str) -> str:
+    """Loose title comparison key: 'TUTORIAL 4 (OCC1) is due' == 'TUTORIAL 4 (OCC1)'."""
+    lowered = re.sub(r"\bis due\b", " ", (text or "").lower())
+    return re.sub(r"[^a-z0-9]+", "", lowered)
 
 
 class SpectrumScraper:
@@ -339,6 +362,9 @@ class SpectrumScraper:
             for course in data.get("courses", []) if isinstance(data, dict) else []:
                 for item in course.get("assignments", []):
                     title = item.get("name") or "Assignment"
+                    due = _epoch(item.get("duedate"))
+                    if _stale(due, _epoch(item.get("cutoffdate"))):
+                        continue
                     payloads.append(
                         {
                             "source": "spectrum",
@@ -349,7 +375,7 @@ class SpectrumScraper:
                             "title": title,
                             "description": strip_html(item.get("intro") or item.get("description")),
                             "starts_at": _epoch(item.get("allowsubmissionsfromdate")),
-                            "due_at": _epoch(item.get("duedate")),
+                            "due_at": due,
                             "ends_at": _epoch(item.get("cutoffdate")),
                             "url": f"{self.base}/mod/assign/view.php?id={item.get('cmid')}",
                             "raw": {"module": "assign", "id": item.get("id")},
@@ -365,6 +391,10 @@ class SpectrumScraper:
             for item in data.get("quizzes", []) if isinstance(data, dict) else []:
                 title = item.get("name") or "Quiz"
                 quiz_type = event_store.normalise_type("quiz", title)
+                opens = _epoch(item.get("timeopen"))
+                closes = _epoch(item.get("timeclose"))
+                if _stale(closes, opens):
+                    continue
                 payloads.append(
                     {
                         "source": "spectrum",
@@ -374,9 +404,9 @@ class SpectrumScraper:
                         "course_name": names.get(str(item.get("course")), ""),
                         "title": title,
                         "description": strip_html(item.get("intro")),
-                        "starts_at": _epoch(item.get("timeopen")),
-                        "due_at": _epoch(item.get("timeclose")),
-                        "ends_at": _epoch(item.get("timeclose")),
+                        "starts_at": opens,
+                        "due_at": closes,
+                        "ends_at": closes,
                         "url": f"{self.base}/mod/quiz/view.php?id={item.get('coursemodule')}",
                         "raw": {"module": "quiz", "id": item.get("id")},
                     }
@@ -386,31 +416,53 @@ class SpectrumScraper:
             result.errors.append(f"quizzes: {exc}")
 
         # Calendar fallback for anything else (custom events, exams, tests) --
+        collected_keys = {(p.get("course_id") or "", _title_key(p.get("title") or "")) for p in payloads}
         try:
             start = int(utcnow().timestamp()) - 30 * 86400
             end = int(utcnow().timestamp()) + 365 * 86400
-            data = self.client.rest(
-                "core_calendar_get_action_events_by_timesort",
-                limitnum=200,
-                timesortfrom=start,
-                timesortto=end,
-            )
             covered = {p["ext_id"].split(":", 1)[1] for p in payloads if p.get("ext_id")}
-            for item in data.get("events", []) if isinstance(data, dict) else []:
+            seen_calendar: set[str] = set()
+            cursor = start
+            calendar_events: list[dict[str, Any]] = []
+            for _page in range(5):  # the endpoint caps limitnum at 50
+                data = self.client.rest(
+                    "core_calendar_get_action_events_by_timesort",
+                    limitnum=50,
+                    timesortfrom=cursor,
+                    timesortto=end,
+                )
+                batch = list((data or {}).get("events", []) or [])
+                fresh = [item for item in batch if str(item.get("id")) not in seen_calendar]
+                for item in fresh:
+                    seen_calendar.add(str(item.get("id")))
+                    calendar_events.append(item)
+                if len(batch) < 50 or not batch:
+                    break
+                cursor = max(int(item.get("timesort") or cursor) for item in batch) + 1
+            for item in calendar_events:
                 module = (item.get("modulename") or "").lower()
                 instance = str(item.get("instance") or item.get("id"))
+                title = item.get("name") or "Academic event"
+                course_id = str((item.get("course") or {}).get("id") or item.get("courseid") or "")
                 if module in {"assign", "quiz"} and instance in covered:
+                    continue
+                # Calendar "… is due" entries mirror an assignment/quiz we already
+                # stored with richer fields. Match on course + title instead of
+                # module name so genuine calendar-only items (e.g. an exam entry)
+                # are still kept.
+                if (course_id, _title_key(title)) in collected_keys:
                     continue
                 if item.get("eventtype") not in {None, "due", "open", "close"}:
                     continue
-                title = item.get("name") or "Academic event"
                 due = item.get("timesort")
+                if _stale(_epoch(due)):
+                    continue
                 payloads.append(
                     {
                         "source": "spectrum",
                         "type": event_store.normalise_type(module, title),
                         "ext_id": f"cal:{item.get('id')}",
-                        "course_id": str((item.get("course") or {}).get("id") or item.get("courseid") or ""),
+                        "course_id": course_id,
                         "course_name": (item.get("course") or {}).get("fullname", ""),
                         "title": title,
                         "description": strip_html(item.get("description")),
