@@ -9,6 +9,7 @@ to have data.
 from __future__ import annotations
 
 import logging
+import hmac
 import secrets as pysecrets
 import threading
 from datetime import datetime, timedelta
@@ -121,11 +122,31 @@ def create_app(
     # ------------------------------------------------------------- plumbing
     @app.before_request
     def _guard():
+        if cfg.access_password and request.path != "/healthz" and not request.path.startswith("/static/"):
+            from flask import Response
+
+            auth = request.authorization
+            ok = bool(
+                auth
+                and auth.type == "basic"
+                and auth.username
+                and hmac.compare_digest(auth.password or "", cfg.access_password)
+            )
+            if not ok:
+                return Response(
+                    "EzSpectrumEz: authentication required",
+                    401,
+                    {"WWW-Authenticate": 'Basic realm="EzSpectrumEz", charset="UTF-8"'},
+                )
         if cfg.secret_key and request.path.startswith("/api/"):
             token = request.headers.get("X-API-Token") or request.args.get("token")
             if token != cfg.secret_key:
                 return jsonify({"ok": False, "error": "invalid API token"}), 401
         return None
+
+    @app.get("/healthz")
+    def healthz():
+        return "ok", 200
 
     @app.after_request
     def _headers(response):

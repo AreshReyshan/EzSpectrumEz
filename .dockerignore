@@ -1,0 +1,17 @@
+.git
+.github
+data
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+!.env.example
+__pycache__
+*.pyc
+.pytest_cache
+tests
+docs
+legacy
+qa_screens
+*.png

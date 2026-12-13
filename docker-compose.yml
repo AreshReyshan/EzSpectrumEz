@@ -1,0 +1,14 @@
+services:
+  ezspectrumez:
+    build: .
+    container_name: ezspectrumez
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      EZSPECTRUM_DATA_DIR: /data
+      EZSPECTRUM_HOST: 0.0.0.0
+    volumes:
+      - ./data:/data

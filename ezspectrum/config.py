@@ -59,6 +59,9 @@ class Config:
     scheduler_enabled: bool = _bool(os.getenv("EZSPECTRUM_SCHEDULER", "1"), True)
     dispatch_interval_seconds: int = int(os.getenv("EZSPECTRUM_DISPATCH_INTERVAL", "30"))
     secret_key: str = os.getenv("EZSPECTRUM_SECRET_KEY", "")
+    # When set, every route except /healthz and /static requires HTTP Basic auth.
+    # Mandatory before exposing the app beyond localhost.
+    access_password: str = os.getenv("EZSPECTRUM_PASSWORD", "")
 
     def ensure_dirs(self) -> None:
         self.data_dir.mkdir(parents=True, exist_ok=True)

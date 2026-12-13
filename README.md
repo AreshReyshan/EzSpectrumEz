@@ -102,7 +102,7 @@ ezspectrum/
     attendance.py  session inspection and confirmed submission
   web/             dashboard (vanilla JS, no build step)
 tools/seed_demo.py explicitly-invoked demo data for UI review
-tests/             78 tests; see below
+tests/             85 tests; see below
 ```
 
 Data flow: `scraper → events (dedupe/change) → notifications.plan → queue → telegram`, with `services` reading the same tables for the dashboard. Spectrum failures never block the dashboard, and a partial scrape never cancels events from a collector that failed.
@@ -121,11 +121,24 @@ Data flow: `scraper → events (dedupe/change) → notifications.plan → queue 
 python -m pytest
 ```
 
-78 tests cover duplicate detection, change tracking, notification planning/idempotency/quiet hours/digest/retries/backlog suppression, attendance confirmation gates, ICS round-trip, scraper ingestion and calendar-mirror de-duplication, credential checks and URL joining, read models, API validation, and the Telegram command router.
+85 tests cover duplicate detection, change tracking, notification planning/idempotency/quiet hours/digest/retries/backlog suppression, attendance confirmation gates, ICS round-trip, scraper ingestion and calendar-mirror de-duplication, credential checks and URL joining, read models, API validation, basic-auth gating, and the Telegram command router.
+
+```bash
+pip install -r requirements-dev.txt   # runtime deps + pytest
+python -m pytest
+```
 
 ```bash
 python tools/seed_demo.py --yes-i-know   # optional: demo data for UI review
 ```
+
+## Deployment
+
+See [DEPLOY.md](DEPLOY.md). Short version: this needs a long-running process and a
+persistent disk, so it does **not** run on Vercel/serverless. Use Docker on a small
+VPS (or Fly.io/Railway with a volume), set `EZSPECTRUM_PASSWORD` and put HTTPS in
+front. One instance serves one student — friends need their own deployment and their
+own Spectrum token.
 
 ## Limitations
 
