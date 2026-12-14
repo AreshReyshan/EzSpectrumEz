@@ -191,7 +191,7 @@ def consume_link_code(conn: sqlite3.Connection, code: str, ttl_minutes: int = 15
     return True
 
 
-def register_chat(conn: sqlite3.Connection, chat: dict[str, Any]) -> None:
+def register_chat(conn: sqlite3.Connection, chat: dict[str, Any], *, suppress_backlog: bool = True) -> None:
     chat_id = str(chat.get("id"))
     name = " ".join(
         part for part in [chat.get("first_name"), chat.get("last_name")] if part
@@ -203,6 +203,14 @@ def register_chat(conn: sqlite3.Connection, chat: dict[str, Any]) -> None:
                display_name=excluded.display_name, last_seen_at=excluded.last_seen_at, active=1""",
         (chat_id, chat.get("username") or "", name, now_iso(), now_iso()),
     )
+    if suppress_backlog:
+        # A chat that just linked must not receive every reminder that piled up
+        # while nobody was listening. Anything already due is history.
+        conn.execute(
+            "UPDATE notifications SET status='expired', last_error='backlog at link time' "
+            "WHERE status='pending' AND scheduled_for <= ?",
+            (now_iso(),),
+        )
 
 
 def linked_chats(conn: sqlite3.Connection) -> list[str]:

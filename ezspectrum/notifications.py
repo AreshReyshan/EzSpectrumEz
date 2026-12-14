@@ -139,6 +139,13 @@ def plan(conn: sqlite3.Connection, now: datetime | None = None) -> dict[str, int
         )
         db.set_meta(conn, "notification_policy", NOTIFICATION_POLICY)
 
+    # Anything that has been waiting for a week is no longer news.
+    conn.execute(
+        "UPDATE notifications SET status='expired', last_error='stale' "
+        "WHERE status='pending' AND scheduled_for < ?",
+        ((ref - timedelta(days=7)).isoformat(timespec="seconds"),),
+    )
+
     # 1. Deadline reminders ------------------------------------------------
     rows = conn.execute(
         """SELECT * FROM events

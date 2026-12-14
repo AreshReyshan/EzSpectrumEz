@@ -174,3 +174,39 @@ class AttendanceServiceStub:
             message = "Spectrum confirmed the attendance record"
 
         return Result()
+
+
+def test_linking_a_chat_discards_the_backlog(db_path, bot, conn):
+    from ezspectrum import notifications as engine
+    from ezspectrum.timeutil import to_iso, utcnow
+
+    conn.execute(
+        "INSERT INTO notifications(dedupe_key, category, title, body, scheduled_for, status, created_at) "
+        "VALUES('due:old:1d:r1','due','Old','⏰ missed reminder',?,'pending',?)",
+        (to_iso(utcnow() - timedelta(hours=3)), now_iso()),
+    )
+    code = create_link_code(db_path)
+    router = router_for(bot, db_path)
+    router.handle_update(message(7, f"/start {code}"))
+    with db.session(db_path) as fresh:
+        row = fresh.execute("SELECT status FROM notifications WHERE dedupe_key='due:old:1d:r1'").fetchone()
+        assert row["status"] == "expired"
+        assert engine.dispatch(fresh, bot)["sent"] == 0
+
+
+def test_after_linking_new_reminders_still_send(db_path, bot, conn):
+    from ezspectrum import notifications as engine
+    from ezspectrum.timeutil import to_iso, utcnow
+
+    code = create_link_code(db_path)
+    router = router_for(bot, db_path)
+    router.handle_update(message(7, f"/start {code}"))
+    with db.session(db_path) as fresh:
+        fresh.execute(
+            "INSERT INTO notifications(dedupe_key, category, title, body, scheduled_for, status, created_at) "
+            "VALUES('due:new:1d:r1','due','New','⏰ fresh reminder',?,'pending',?)",
+            (to_iso(utcnow() - timedelta(minutes=1)), now_iso()),
+        )
+        result = engine.dispatch(fresh, bot)
+    assert result["sent"] == 1
+    assert any("fresh reminder" in entry["text"] for entry in bot.messages)
