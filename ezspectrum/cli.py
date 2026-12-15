@@ -24,20 +24,11 @@ from .telegram_bot import TelegramClient, create_link_code, linked_chats
 from .timeutil import now_iso
 
 
-def load_env(path: Path | None = None) -> None:
-    """Tiny .env loader — no dependency, never overwrites real environment vars."""
-    env_path = path or (REPO_ROOT / ".env")
-    if not env_path.exists():
-        return
-    for raw in env_path.read_text(encoding="utf-8").splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, _, value = line.partition("=")
-        key = key.strip()
-        value = value.strip().strip('"').strip("'")
-        if key and key not in os.environ:
-            os.environ[key] = value
+def load_env(path: Path | None = None) -> None:  # re-exported for backwards compatibility
+    """Deprecated shim: the real loader lives in :mod:`ezspectrum.config`."""
+    from .config import load_env as _load_env
+
+    _load_env(path)
 
 
 def _client(cfg: Config) -> SpectrumClient:

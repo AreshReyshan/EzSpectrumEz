@@ -14,8 +14,43 @@ from pathlib import Path
 from . import APP_NAME
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-DATA_DIR = Path(os.getenv("EZSPECTRUM_DATA_DIR") or (REPO_ROOT / "data"))
-DB_PATH = Path(os.getenv("EZSPECTRUM_DB") or (DATA_DIR / "ezspectrum.db"))
+
+
+def load_env(path: Path | None = None) -> None:
+    """Load ``.env`` into ``os.environ`` without overriding real environment vars.
+
+    Runs when this module is imported so every entry point — ``run.py serve``,
+    ``wsgi:app`` under waitress/gunicorn, the CLI — sees the same configuration.
+    In containers the platform supplies the variables and there is no ``.env``.
+    """
+    env_path = path or (REPO_ROOT / ".env")
+    try:
+        if not env_path.exists():
+            return
+        for raw in env_path.read_text(encoding="utf-8").splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, _, value = line.partition("=")
+            key = key.strip()
+            value = value.strip().strip('"').strip("'")
+            if key and key not in os.environ:
+                os.environ[key] = value
+    except OSError:
+        return
+
+
+load_env()
+
+def _resolve_path(value: str | None, fallback: Path) -> Path:
+    if not value:
+        return fallback
+    candidate = Path(value)
+    return candidate if candidate.is_absolute() else (REPO_ROOT / candidate)
+
+
+DATA_DIR = _resolve_path(os.getenv("EZSPECTRUM_DATA_DIR"), REPO_ROOT / "data")
+DB_PATH = _resolve_path(os.getenv("EZSPECTRUM_DB"), DATA_DIR / "ezspectrum.db")
 
 
 def _bool(value: str | None, default: bool = False) -> bool:
